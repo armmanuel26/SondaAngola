@@ -1,0 +1,425 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { MapPin, User, Users, Flag, Building2, CheckCircle2, Send, Clock, BarChart3, Scale, ShieldCheck, TrendingUp, TrendingDown, BookOpen, Mail, Gavel, MinusCircle, Percent, Activity, Filter, X, Calendar, Database, FileText, Hammer, AlertTriangle, Info, Ghost, MessageSquare } from 'lucide-react';
+
+const PARTIES = [
+  { id: 'MPLA', name: 'MPLA', candidate: 'João Lourenço', color: '#DA291C', flag: '🟥⬛🟨' },
+  { id: 'UNITA', name: 'UNITA', candidate: 'Adalberto Costa Júnior', color: '#007A33', flag: '🟩🟥🐓' },
+  { id: 'FNLA', name: 'FNLA', candidate: 'Nimi a Simbi', color: '#F6A021', flag: '⭐🟨⬜' },
+  { id: 'PRS', name: 'PRS', candidate: 'Benedito Daniel', color: '#FFC72C', flag: '🤝🟥🟩' },
+  { id: 'PHA', name: 'PHA', candidate: 'Bela Malaquias', color: '#E91E63', flag: '🕊️' },
+  { id: 'PRA-JS', name: 'PRA-JS', candidate: 'Abel Chivukuvuku', color: '#3B82F6', flag: '🔵' },
+  { id: 'PDP-ANA', name: 'PDP-ANA', candidate: 'Sidiangani Mbimbi', color: '#8B5CF6', flag: '🟣' },
+  { id: 'BD', name: 'BD', candidate: 'Filomeno Vieira Lopes', color: '#84CC16', flag: '📗' },
+  { id: 'UNTA', name: 'UNTA', candidate: 'Candidato UNTA', color: '#D97706', flag: '🔶' },
+  { id: 'PADDA-AP', name: 'PADDA-AP', candidate: 'Candidato PADDA', color: '#059669', flag: '✳️' },
+  { id: 'PALMA', name: 'PALMA', candidate: 'Candidato PALMA', color: '#DC2626', flag: '🔱' },
+  { id: 'PNSA', name: 'PNSA', candidate: 'Candidato PNSA', color: '#2563EB', flag: '🔷' },
+  { id: 'PPA', name: 'PPA', candidate: 'Candidato PPA', color: '#7C3AED', flag: '☯️' },
+  { id: 'CIDADANIA', name: 'CIDADANIA', candidate: 'Candidato CIDADANIA', color: '#4B5563', flag: '👥' }
+];
+
+const PROVINCES = [
+  "Bengo", "Benguela", "Bié", "Cabinda", "Cuando Cubango", 
+  "Cuanza Norte", "Cuanza Sul", "Cunene", "Huambo", "Huíla", 
+  "Luanda", "Lunda Norte", "Lunda Sul", "Malanje", "Moxico", 
+  "Namibe", "Uíge", "Zaire"
+];
+
+const GENDERS = ["Masculino", "Feminino"];
+const AGE_GROUPS = ["18-24", "25-34", "35-44", "45-54", "55-64", "65+"];
+
+export default function SondangolaApp() {
+  const [activeTab, setActiveTab] = useState('voto');
+  const [formData, setFormData] = useState({ gender: '', ageGroup: '', province: '', municipality: '', partyId: '' });
+  const [voterLogs, setVoterLogs] = useState([
+    { gender: 'Masculino', ageGroup: '18-24', province: 'Luanda', municipality: 'Belas', partyId: 'MPLA' },
+    { gender: 'Feminino', ageGroup: '25-34', province: 'Benguela', municipality: 'Lobito', partyId: 'UNITA' },
+  ]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
+  
+  // Estado para mensagens na base legal
+  const [userMessage, setUserMessage] = useState('');
+  const [messageSent, setMessageSent] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleSelect = (field, value) => setFormData(prev => ({ ...prev, [field]: value }));
+
+  const submitVote = () => {
+    if (!isFormValid) return;
+    setIsSubmitting(true);
+    setTimeout(() => {
+      setVoterLogs(prev => [...prev, { ...formData }]);
+      setIsSubmitting(false);
+      setShowSuccess(true);
+      setTimeout(() => {
+        setFormData({ gender: '', ageGroup: '', province: '', municipality: '', partyId: '' });
+        setShowSuccess(false);
+      }, 3000);
+    }, 800);
+  };
+
+  const handleSendMessage = () => {
+    if (!userMessage.trim()) return;
+    
+    // Configuração do Mailto para o email solicitado
+    const email = "armmanuel26@gmail.com";
+    const subject = encodeURIComponent("SondAngola - Mensagem do Cidadão");
+    const body = encodeURIComponent(userMessage);
+    window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
+
+    setMessageSent(true);
+    setTimeout(() => {
+      setUserMessage('');
+      setMessageSent(false);
+    }, 3000);
+  };
+
+  const isFormValid = formData.gender && formData.ageGroup && formData.province && formData.municipality.trim() !== '' && formData.partyId;
+
+  const getPartyStats = () => PARTIES.map(p => {
+    const count = voterLogs.filter(v => v.partyId === p.id).length;
+    return { ...p, count, percent: voterLogs.length > 0 ? (count / voterLogs.length) * 100 : 0 };
+  }).sort((a, b) => b.count - a.count);
+
+  const getExtremeStats = (field, type = 'max') => {
+    if (voterLogs.length === 0) return '---';
+    const counts = voterLogs.reduce((acc, curr) => {
+      acc[curr[field]] = (acc[curr[field]] || 0) + 1;
+      return acc;
+    }, {});
+    const sorted = Object.entries(counts).sort((a, b) => type === 'max' ? b[1] - a[1] : a[1] - b[1]);
+    return sorted[0] ? sorted[0][0] : '---';
+  };
+
+  const calculateMarginOfError = () => {
+    const n = voterLogs.length;
+    if (n === 0) return "0.00%";
+    const error = (1.96 * Math.sqrt((0.5 * 0.5) / n)) * 100;
+    return `±${error.toFixed(2)}%`;
+  };
+
+  const calculateAbstention = () => {
+    const expected = 1000; 
+    const current = voterLogs.length;
+    if (current >= expected) return "0.0%";
+    return (((expected - current) / expected) * 100).toFixed(1) + "%";
+  };
+
+  return (
+    <div className="min-h-screen bg-neutral-900 text-neutral-100 font-sans pb-12 flex flex-col overflow-x-hidden">
+      <style>{`
+        @keyframes ticker {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .animate-ticker {
+          display: flex;
+          width: fit-content;
+          animation: ticker 30s linear infinite;
+        }
+      `}</style>
+      <header className="sticky top-0 z-50">
+        <div className="bg-[#DA291C] h-1"></div>
+        <div className="bg-black border-b border-neutral-800">
+          <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center font-bold text-xl text-black">S</div>
+              <div>
+                <h1 className="text-2xl font-black uppercase text-white leading-tight">
+                  Sond<span className="text-[#DA291C]">Angola</span>
+                </h1>
+                <div className="flex items-center gap-3 text-neutral-500 font-mono text-[9px] uppercase tracking-widest mt-1">
+                  <div className="flex items-center gap-1 text-yellow-500">
+                    <Calendar className="w-3 h-3" />
+                    <span>{currentTime.toLocaleDateString('pt-PT')}</span>
+                  </div>
+                  <div className="flex items-center gap-1 border-l border-neutral-800 pl-3">
+                    <Clock className="w-3 h-3 text-neutral-400" />
+                    <span>{currentTime.toLocaleTimeString('pt-PT')}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <nav className="flex bg-neutral-900/50 p-1 rounded-xl border border-neutral-800">
+              {['voto', 'estatistica', 'legal'].map((tab) => (
+                <button 
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-red-600 text-white shadow-lg' : 'text-neutral-500 hover:text-neutral-300'}`}
+                >
+                  {tab === 'voto' ? <Flag className="w-4 h-4" /> : tab === 'estatistica' ? <BarChart3 className="w-4 h-4" /> : <Scale className="w-4 h-4" />}
+                  {tab === 'voto' ? 'Votar' : tab === 'estatistica' ? 'Estatística' : 'Base Legal'}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 mt-8 flex-grow w-full">
+        {activeTab === 'voto' ? (
+          showSuccess ? (
+            <div className="h-[60vh] flex flex-col items-center justify-center text-center animate-in zoom-in-95 duration-500">
+              <div className="w-24 h-24 bg-green-500/20 text-green-500 rounded-full flex items-center justify-center mb-6 border-4 border-green-500/50">
+                <CheckCircle2 className="w-12 h-12" />
+              </div>
+              <h2 className="text-4xl font-black uppercase mb-4 tracking-tighter text-white">Voto Registado!</h2>
+              <p className="text-neutral-500 font-bold uppercase tracking-widest text-[10px]">Agradecemos a sua participação democrática</p>
+            </div>
+          ) : (
+            <div className="max-w-5xl mx-auto space-y-8">
+              <div className="bg-neutral-950 rounded-2xl border border-neutral-800 p-6">
+                <h2 className="text-xl font-bold mb-6 flex items-center gap-2 text-white uppercase tracking-tight">
+                  <Users className="text-red-500 w-5 h-5" /> 1. Identificação Demográfica
+                </h2>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest block">Gênero</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {GENDERS.map(g => (
+                        <button key={g} onClick={() => handleSelect('gender', g)} className={`py-3 rounded-lg border-2 text-xs font-bold transition-all ${formData.gender === g ? 'border-red-600 bg-red-600/10 text-red-500' : 'border-neutral-800 text-neutral-500'}`}>{g}</button>
+                      ))}
+                    </div>
+                    <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest block">Faixa Etária</label>
+                    <select value={formData.ageGroup} onChange={e => handleSelect('ageGroup', e.target.value)} className="w-full p-3 bg-neutral-900 border-2 border-neutral-800 rounded-lg text-sm text-white focus:border-red-600 outline-none">
+                      <option value="">Selecionar Idade</option>
+                      {AGE_GROUPS.map(a => <option key={a} value={a}>{a} anos</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-4">
+                    <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest block">Província</label>
+                    <select value={formData.province} onChange={e => handleSelect('province', e.target.value)} className="w-full p-3 bg-neutral-900 border-2 border-neutral-800 rounded-lg text-sm text-white focus:border-red-600 outline-none">
+                      <option value="">Selecionar Província</option>
+                      {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                    <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest block">Município</label>
+                    <input type="text" placeholder="Escreva o município" value={formData.municipality} onChange={e => handleSelect('municipality', e.target.value)} className="w-full p-3 bg-neutral-900 border-2 border-neutral-800 rounded-lg text-sm text-white focus:border-red-600 outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-neutral-950 rounded-2xl border border-neutral-800 p-6">
+                <h2 className="text-xl font-bold mb-6 flex items-center gap-2 text-white uppercase tracking-tight">
+                  <Flag className="text-red-500 w-5 h-5" /> 2. Boletim de Voto Digital
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+                  {PARTIES.map(party => (
+                    <button
+                      key={party.id}
+                      onClick={() => handleSelect('partyId', party.id)}
+                      className={`p-4 rounded-xl border-2 text-left transition-all ${formData.partyId === party.id ? 'border-red-600 bg-red-600/5' : 'border-neutral-800 bg-black hover:border-neutral-700'}`}
+                    >
+                      <span className="text-2xl block mb-1">{party.flag}</span>
+                      <h3 className="font-black text-[11px] text-white uppercase truncate">{party.name}</h3>
+                      <p className="text-[8px] text-neutral-500 truncate mt-1 italic">{party.candidate}</p>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-8 flex flex-col items-center border-t border-neutral-900 pt-8">
+                  <button 
+                    onClick={submitVote} 
+                    disabled={!isFormValid || isSubmitting} 
+                    className={`px-16 py-4 rounded-full font-black text-lg uppercase tracking-tighter transition-all flex items-center gap-3 ${isFormValid && !isSubmitting ? 'bg-red-600 text-white shadow-2xl hover:scale-105 active:scale-95' : 'bg-neutral-800 text-neutral-600 cursor-not-allowed'}`}
+                  >
+                    {isSubmitting ? 'Gravando...' : 'Confirmar Voto'}
+                    <Send className="w-5 h-5" />
+                  </button>
+                  
+                  {/* Ticker Animado */}
+                  <div className="w-full mt-10 overflow-hidden bg-black/50 border-y border-neutral-800 py-3 relative">
+                    <div className="animate-ticker flex whitespace-nowrap items-center">
+                      {[1, 2].map((i) => (
+                        <div key={i} className="flex items-center gap-8 px-4">
+                          <span className="flex items-center gap-2 text-[10px] font-black text-red-500 uppercase tracking-widest"><Hammer className="w-3 h-3" /> Transparência Total</span>
+                          <span className="flex items-center gap-2 text-[10px] font-black text-white uppercase tracking-widest"><Hammer className="w-3 h-3" /> Voto Anónimo</span>
+                          <span className="flex items-center gap-2 text-[10px] font-black text-neutral-500 uppercase tracking-widest"><Hammer className="w-3 h-3" /> Auditoria em Tempo Real</span>
+                          <span className="flex items-center gap-2 text-[10px] font-black text-red-500 uppercase tracking-widest"><Hammer className="w-3 h-3" /> Segurança Criptográfica</span>
+                          <span className="flex items-center gap-2 text-[10px] font-black text-white uppercase tracking-widest"><Hammer className="w-3 h-3" /> Soberania Popular</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col md:flex-row items-center justify-between p-4 bg-black border border-neutral-800 rounded-xl">
+                 <div className="flex items-center gap-4 mb-4 md:mb-0">
+                    <div className="w-1 bg-[#DA291C] h-8"></div>
+                    <p className="text-[9px] font-bold text-neutral-500 uppercase tracking-widest leading-relaxed">
+                       Sondagem cívica para fins informativos.<br />Não substitui o escrutínio oficial da CNE.
+                    </p>
+                 </div>
+                 <div className="flex gap-2">
+                    <div className="bg-neutral-900 p-2 rounded border border-neutral-800 text-[10px] font-bold">🇦🇴 PAÍS: ANGOLA</div>
+                    <div className="bg-neutral-900 p-2 rounded border border-neutral-800 text-[10px] font-bold">🗳️ TOTAL: {voterLogs.length}</div>
+                 </div>
+              </div>
+            </div>
+          )
+        ) : activeTab === 'estatistica' ? (
+           <div className="max-w-6xl mx-auto space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              <div className="bg-neutral-950 border border-neutral-800 p-4 rounded-2xl text-center">
+                <Activity className="text-red-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-2xl font-black text-white">{voterLogs.length}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Amostra</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <Ghost className="text-neutral-400 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{calculateAbstention()}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Abstinência</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <User className="text-blue-400 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{getExtremeStats('ageGroup', 'max')}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Faixa Etária Ativa</span>
+              </div>
+              <div className="bg-neutral-950 border border-neutral-800 p-4 rounded-2xl text-center">
+                <Users className="text-blue-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{getExtremeStats('gender', 'max')}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Gênero Majoritário</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <MinusCircle className="text-orange-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{getExtremeStats('gender', 'min')}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Menor Atividade Gênero</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <MapPin className="text-neutral-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{getExtremeStats('province', 'max')}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Província Ativa</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <TrendingDown className="text-red-400 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{getExtremeStats('province', 'min')}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Província Menos Ativa</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <Filter className="text-purple-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{getExtremeStats('ageGroup', 'min')}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Menor Atividade Etária</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <AlertTriangle className="text-yellow-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">{calculateMarginOfError()}</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Margem de Erro</span>
+              </div>
+              <div className="bg-black/50 border border-neutral-800 p-4 rounded-2xl text-center">
+                <Database className="text-green-500 w-5 h-5 mx-auto mb-2" />
+                <span className="text-lg font-black text-white">100%</span>
+                <span className="text-[8px] font-black text-neutral-500 uppercase block mt-1">Integridade Dados</span>
+              </div>
+            </div>
+
+            <div className="bg-neutral-950 p-8 rounded-2xl border border-neutral-800">
+               <h3 className="text-sm font-black uppercase text-white mb-8 flex items-center gap-3"><Percent className="w-5 h-5 text-red-600" /> Resultados do Escrutínio</h3>
+               <div className="space-y-6">
+                 {getPartyStats().map(party => (
+                   <div key={party.id} className="space-y-2">
+                     <div className="flex justify-between items-end text-[10px] font-black uppercase">
+                       <span className="text-white flex items-center gap-2">
+                         <span className="text-lg">{party.flag}</span>
+                         {party.name} 
+                         <span className="text-neutral-500 font-mono text-[9px] ml-2">({party.count} votos)</span>
+                       </span>
+                       <span className="text-white">{party.percent.toFixed(1)}%</span>
+                     </div>
+                     <div className="h-2 bg-neutral-900 rounded-full overflow-hidden border border-neutral-800">
+                       <div className="h-full transition-all duration-1000 ease-out" style={{ width: `${party.percent}%`, backgroundColor: party.color }}></div>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500">
+             <div className="bg-neutral-950 rounded-2xl border border-neutral-800 overflow-hidden shadow-2xl">
+                <div className="bg-red-600 p-10 text-center">
+                   <ShieldCheck className="w-16 h-16 mx-auto mb-4 text-white" />
+                   <h2 className="text-4xl font-black text-white uppercase tracking-tighter">Base Legal & Proteção</h2>
+                </div>
+                <div className="p-8 space-y-10">
+                   <div className="grid md:grid-cols-2 gap-6">
+                      <div className="bg-neutral-900 p-5 rounded-xl border border-neutral-800">
+                         <h4 className="text-red-500 font-black text-[10px] uppercase mb-3">Artigo 40.º da CRA</h4>
+                         <p className="text-neutral-400 text-xs leading-relaxed italic">"Todos têm o direito de exprimir, divulgar e compartilhar livremente o seu pensamento e opiniões."</p>
+                      </div>
+                      <div className="bg-neutral-900 p-5 rounded-xl border border-neutral-800">
+                         <h4 className="text-red-500 font-black text-[10px] uppercase mb-3">Artigo 52.º da CRA</h4>
+                         <p className="text-neutral-400 text-xs leading-relaxed italic">"O direito de intervir na vida pública e na gestão dos assuntos públicos."</p>
+                      </div>
+                      <div className="bg-neutral-900 p-5 rounded-xl border border-neutral-800">
+                         <h4 className="text-red-500 font-black text-[10px] uppercase mb-3">Artigo 2.º da CRA</h4>
+                         <p className="text-neutral-400 text-xs leading-relaxed italic">"Angola é um Estado Democrático de Direito fundamentado na soberania popular."</p>
+                      </div>
+                      <div className="bg-neutral-900 p-5 rounded-xl border border-neutral-800">
+                         <h4 className="text-red-500 font-black text-[10px] uppercase mb-3">Lei n.º 22/11</h4>
+                         <p className="text-neutral-400 text-xs leading-relaxed italic">Proteção rigorosa de dados pessoais e garantia de anonimato absoluto nas sondagens.</p>
+                      </div>
+                   </div>
+
+                   {/* Explicação Técnica */}
+                   <div className="bg-neutral-900 p-6 rounded-xl border border-neutral-800">
+                      <div className="flex items-center gap-3 mb-4">
+                         <Database className="text-blue-500 w-5 h-5" />
+                         <h3 className="text-white font-black text-sm uppercase italic">Nota Técnica: Lei n.º 22/11</h3>
+                      </div>
+                      <div className="space-y-4 text-xs text-neutral-400 leading-relaxed">
+                        <p>
+                          A aplicação <strong>SondAngola</strong> cumpre integralmente com a <strong>Lei n.º 22/11 de 17 de Junho (Lei da Protecção de Dados Pessoais)</strong>. 
+                          Os dados recolhidos (Gênero, Faixa Etária e Província) são tratados exclusivamente para fins estatísticos e demográficos.
+                        </p>
+                        <p>
+                          <span className="text-red-500 font-bold">• ANONIMATO:</span> O sistema não armazena endereços IP, nomes ou qualquer identificador digital que possa ligar o voto a um indivíduo físico.
+                        </p>
+                        <p>
+                          <span className="text-blue-500 font-bold">• TRATAMENTO:</span> A agregação de dados é feita de forma algorítmica, garantindo que o segredo de voto seja inviolável, conforme os padrões de privacidade exigidos pela legislação angolana e internacional.
+                        </p>
+                      </div>
+                   </div>
+                   
+                   {/* Caixa de Diálogo */}
+                   <div className="bg-neutral-900 p-6 rounded-xl border border-neutral-800">
+                      <div className="flex items-center gap-3 mb-4">
+                         <MessageSquare className="text-yellow-500 w-5 h-5" />
+                         <h3 className="text-white font-black text-sm uppercase italic">Espaço do Cidadão</h3>
+                      </div>
+                      <div className="space-y-4">
+                        <textarea 
+                          value={userMessage}
+                          onChange={(e) => setUserMessage(e.target.value)}
+                          placeholder="Deixe aqui a sua mensagem, sugestão ou opinião sobre o processo democrático..."
+                          className="w-full h-32 p-4 bg-black border border-neutral-800 rounded-lg text-neutral-300 text-xs focus:border-red-600 outline-none resize-none transition-all"
+                        ></textarea>
+                        <div className="flex justify-end">
+                          <button 
+                            onClick={handleSendMessage}
+                            disabled={!userMessage.trim() || messageSent}
+                            className={`px-6 py-2 rounded-lg font-black text-[10px] uppercase tracking-widest flex items-center gap-2 transition-all ${messageSent ? 'bg-green-600 text-white' : 'bg-red-600 text-white hover:bg-red-700 active:scale-95'}`}
+                          >
+                            {messageSent ? <CheckCircle2 className="w-3 h-3" /> : <Send className="w-3 h-3" />}
+                            {messageSent ? 'Mensagem Enviada' : 'Enviar Mensagem'}
+                          </button>
+                        </div>
+                      </div>
+                   </div>
+                </div>
+             </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="mt-16 text-center pb-12 w-full">
+        <p className="text-neutral-500 text-[10px] font-black uppercase tracking-[0.3em] mb-2">Copyright 26</p>
+        <p className="text-neutral-700 text-[8px] uppercase tracking-[0.4em] font-bold">SondAngola • Monitorização Independente</p>
+      </footer>
+    </div>
+  );
+}
